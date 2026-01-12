@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <SimpleFOC.h>
+#include "STM32_CAN.h"
 
 #define INHA PA8
 #define INHB PA9
@@ -12,6 +13,9 @@
 #define SOB PA2
 #define SOC PA3
 
+STM32_CAN Can(CAN1, DEF) ;
+static CAN_message_t CAN_RX_msg;
+
 BLDCMotor motor = BLDCMotor(7);
 BLDCDriver6PWM driver = BLDCDriver6PWM(INHA, INLA, INHB, INLB, INHC, INLC);
 
@@ -20,9 +24,21 @@ MagneticSensorI2C sensor = MagneticSensorI2C(AS5600_I2C);
 Commander command = Commander(Serial);
 void doMotor(char* cmd) { command.motor(&motor, cmd); }
 
+void init_can() {
+  Can.begin();
+  Can.setBaudRate(1000000);
+}
+
+struct __attribute__ ((packed)) t_motor_command   {
+  uint8_t id;
+  uint16_t value;
+};
+
 void setup() {
   Serial.begin(115200);
   Wire.setClock(400000);
+
+  init_can();
 
   // SimpleFOC setup
   SimpleFOCDebug::enable(&Serial);
@@ -78,6 +94,16 @@ void setup() {
 
 }
 
+void read_can() {
+  if (Can.read(CAN_RX_msg)) {
+    Serial.print("received id: ");
+    Serial.println(CAN_RX_msg.id);
+    t_motor_command msg_content;
+    memcpy(&msg_content, CAN_RX_msg.buf, sizeof(msg_content));
+    Serial.printf("On motor: %d, the value: %d", msg_content.id, msg_content.value);
+  }
+}
+
 void loop() {
  
   motor.loopFOC();
@@ -86,6 +112,9 @@ void loop() {
 
   command.run();
   motor.monitor();
+
+  read_can();
+  delay(100);
 
 }
 
