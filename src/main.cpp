@@ -16,12 +16,14 @@
 STM32_CAN Can(CAN1, DEF) ;
 static CAN_message_t CAN_RX_msg;
 
+HardwareSerial Serial3(PB11, PB10);
+
 BLDCMotor motor = BLDCMotor(7);
 BLDCDriver6PWM driver = BLDCDriver6PWM(INHA, INLA, INHB, INLB, INHC, INLC);
 
 MagneticSensorI2C sensor = MagneticSensorI2C(AS5600_I2C);
 
-Commander command = Commander(Serial);
+Commander command = Commander(Serial3);
 void doMotor(char* cmd) { command.motor(&motor, cmd); }
 
 void init_can() {
@@ -35,13 +37,13 @@ struct __attribute__ ((packed)) t_motor_command   {
 };
 
 void setup() {
-  Serial.begin(115200);
+  Serial3.begin(115200);
   Wire.setClock(400000);
 
   init_can();
 
   // SimpleFOC setup
-  SimpleFOCDebug::enable(&Serial);
+  SimpleFOCDebug::enable(&Serial3);
 
   command.verbose = VerboseMode::machine_readable;
 
@@ -64,7 +66,7 @@ void setup() {
   motor.voltage_limit = 2; // Volts
 
   // comment out if not needed
-  motor.useMonitoring(Serial);
+  motor.useMonitoring(Serial3);
   motor.monitor_downsample = 0; // disable monitor at first - optional
 
   // controller configuration based on the control type 
@@ -84,23 +86,23 @@ void setup() {
   // add target command M
   command.add('M', doMotor, "motor");
 
-  Serial.println(F("Motor ready."));
-  Serial.println(F("Set the target velocity using serial terminal:"));
+  Serial3.println(F("Motor ready."));
+  Serial3.println(F("Set the target velocity using Serial3 terminal:"));
   
   motor.target = 1; //initial target velocity 1 rad/s
-  Serial.println("Target velocity: 1 rad/s");
-  Serial.println("Voltage limit 2V");
+  Serial3.println("Target velocity: 1 rad/s");
+  Serial3.println("Voltage limit 2V");
   _delay(1000);
 
 }
 
 void read_can() {
   if (Can.read(CAN_RX_msg)) {
-    Serial.print("received id: ");
-    Serial.println(CAN_RX_msg.id);
+    Serial3.print("received id: ");
+    Serial3.println(CAN_RX_msg.id);
     t_motor_command msg_content;
     memcpy(&msg_content, CAN_RX_msg.buf, sizeof(msg_content));
-    Serial.printf("On motor: %d, the value: %d", msg_content.id, msg_content.value);
+    Serial3.printf("On motor: %d, the value: %d", msg_content.id, msg_content.value);
   }
 }
 
